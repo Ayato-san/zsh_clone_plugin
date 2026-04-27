@@ -31,6 +31,17 @@ clone() {
   esac
 }
 
+___clone_normalize_path() {
+  local path="$1"
+
+  if [[ "$path" == [[:alpha:]]:/* || "$path" == [[:alpha:]]:\\* ]]; then
+    print -r -- "$path"
+    return 0
+  fi
+
+  print -r -- "${path:A}"
+}
+
 ___clone_repository_name() {
   local repository_root="$1"
   local repository_common_dir
@@ -44,7 +55,7 @@ ___clone_repository_name() {
     repository_common_dir="$repository_root/$repository_common_dir"
   fi
 
-  repository_common_dir="${repository_common_dir:A}"
+  repository_common_dir="$(___clone_normalize_path "$repository_common_dir")"
   if [[ "${repository_common_dir:t}" == ".git" ]]; then
     echo "${repository_common_dir:h:t}"
   else
@@ -71,14 +82,14 @@ ___clone_wt_title() {
     repository_common_dir="$repository_root/$repository_common_dir"
   fi
 
-  repository_common_dir="${repository_common_dir:A}"
+  repository_common_dir="$(___clone_normalize_path "$repository_common_dir")"
   if [[ "${repository_common_dir:t}" == ".git" ]]; then
-    main_repository_root="${repository_common_dir:h:A}"
+    main_repository_root="$(___clone_normalize_path "${repository_common_dir:h}")"
   else
-    main_repository_root="${repository_root:A}"
+    main_repository_root="$(___clone_normalize_path "$repository_root")"
   fi
 
-  if [[ "${target_path:A}" == "$main_repository_root" ]]; then
+  if [[ "$(___clone_normalize_path "$target_path")" == "$main_repository_root" ]]; then
     echo "$repository_name"
     return 0
   fi
@@ -512,12 +523,12 @@ ___clone_remove(){
     return 1
   fi
 
-  current_root="${repository_root:A}"
+  current_root="$(___clone_normalize_path "$repository_root")"
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       worktree\ *)
-        worktree_path="${${line#worktree }:A}"
+        worktree_path="$(___clone_normalize_path "${line#worktree }")"
         ;;
       branch\ *)
         branch_ref="${line#branch }"
