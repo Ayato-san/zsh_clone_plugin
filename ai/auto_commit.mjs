@@ -132,8 +132,26 @@ function hasPendingChanges() {
   return tryRunGit(['status', '--porcelain']) !== ''
 }
 
+function getConfiguredCoAuthor() {
+  const name = tryRunGit(['config', '--get', 'user.name'])
+  const email = tryRunGit(['config', '--get', 'user.email'])
+
+  if (!name || !email) {
+    return ''
+  }
+
+  return `Co-authored-by: ${name} <${email}>`
+}
+
 function commitChanges(message) {
-  runGit(['commit', '--author=Github Copilot <ayatosan.pro@gmail.com>', '-m', message], {
+  const coAuthor = getConfiguredCoAuthor()
+  const args = ['commit', '--author=Github Copilot <copilot@github.com>', '-m', message]
+
+  if (coAuthor) {
+    args.push('-m', coAuthor)
+  }
+
+  runGit(args, {
     stdio: 'inherit',
   })
 }
