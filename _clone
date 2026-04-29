@@ -2,63 +2,71 @@
 
 _clone() {
     local context state line ret=1
+    local subcommand="${words[2]}"
     typeset -A opt_args
 
+    local help_flag='--help[Show help information]'
+    local no_vsc_flag='--no-vsc[Do not open in VS Code]'
+    local wt_flag='--wt[Open in Windows Terminal]'
+
+    local -a add_flags remove_flags list_flags subcommands original_words
+    local original_current
+
     # 1. Define the flags in a variable for easy reuse
-    local -a add_flags
     add_flags=(
         '(--staged --all)--staged[Copy staged files and stage them]'
         '(--unstaged --all)--unstaged[Copy unstaged files]'
         '(--all --staged --unstaged)--all[Copy all files (staged and unstaged)]'
         '--remove[Discard changes from original repository after cloning]'
         '--ai[Add Copilot post-patch workflow instructions]'
-        '--no-vsc[Do not open in VS Code]'
-        '--wt[Open in Windows Terminal]'
-        '--title[Set a custom title]:title string: '
-        '--help[Display help message]'
+        "$no_vsc_flag"
+        "$wt_flag"
+        '--title[Specify a title for the worktree]:title string:'
+        "$help_flag"
+    )
+    remove_flags=(
+        '--branch[Also remove the associated branch]'
+        "$help_flag"
+    )
+    list_flags=(
+        "$no_vsc_flag"
+        "$wt_flag"
+        "$help_flag"
+    )
+    subcommands=(
+        'add:Add a new repository/worktree'
+        'list:List all cloned worktrees'
+        'remove:Remove a worktree'
     )
 
-    # 2. Logic: If the current word starts with a dash, ONLY show flags
-    if [[ "$PREFIX" == -* ]]; then
-        _arguments -s $add_flags && ret=0
-    else
-        # Otherwise, we are looking for a subcommand (add, list, remove)
-        _arguments -C \
-            '1: :->cmds' \
-            '*:: :->args' && ret=0
-    fi
-
-    case "$state" in
-        cmds)
-            local -a subcommands
-            subcommands=(
-                'add:Add a new repository/worktree'
-                'list:List all cloned worktrees'
-                'remove:Remove a worktree'
-            )
-            # Only describe subcommands here. 
-            # Because we used the "if" block above, flags won't appear unless '-' is typed.
+    # 2. Logic: If the current word starts with a dash, ONLY show flags. Otherwise, show subcommands.
+    if (( CURRENT == 2 )); then
+        if [[ "$PREFIX" == -* ]]; then
+            _arguments -s $add_flags && ret=0
+        else
             _describe -t commands 'clone subcommands' subcommands && ret=0
-            ;;
-        args)
-            case "$words[1]" in
-                add)
-                    _arguments -s $add_flags && ret=0
-                    ;;
-                remove)
-                    _arguments -s \
-                        '--branch[Also remove the associated branch]' \
-                        '--help[Display help message]' && ret=0
-                    ;;
-                list)
-                    _arguments -s \
-                        '--no-vsc[Do not open in VS Code]' \
-                        '--wt[Open in Windows Terminal]' \
-                        '--help[Display help message]' && ret=0
-                    ;;
-            esac
-            ;;
-    esac
+        fi
+    else
+        original_words=("${(@)words}")
+        original_current=$CURRENT
+        words=("${words[1]}" "${(@)words[3,-1]}")
+        (( CURRENT-- ))
+
+        case "$subcommand" in
+            ''|add)
+                _arguments -s $add_flags && ret=0
+                ;;
+            remove)
+                _arguments -s $remove_flags && ret=0
+                ;;
+            list)
+                _arguments -s $list_flags && ret=0
+                ;;
+        esac
+
+        words=("${(@)original_words}")
+        CURRENT=$original_current
+    fi
 
     return ret
 }
