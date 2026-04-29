@@ -286,6 +286,7 @@ ___clone_add() {
 
   github_path="$repository_root/.github"
   base_instruction_source="${functions_source[clone]:A:h}/ai/base.instructions.md"
+  base_prompt_source="${functions_source[clone]:A:h}/ai/commit.prompt.md"
   base_hook_config_source="${functions_source[clone]:A:h}/ai/auto_commit.json"
   base_hook_script_source="${functions_source[clone]:A:h}/ai/auto_commit.mjs"
   if [[ -d "$github_path" ]]; then
@@ -298,12 +299,15 @@ ___clone_add() {
     step "adding AI instructions"
     instruction_dir="$target_path/.github/instructions"
     instruction_file="$instruction_dir/base.instructions.md"
+    prompt_dir="$target_path/.github/prompts"
+    prompt_file="$prompt_dir/commit.prompt.md"
     hook_dir="$target_path/.github/hooks"
     hook_config_file="$hook_dir/auto_commit.json"
     hook_message_file="$hook_dir/commit_message.txt"
     hook_script_file="$hook_dir/auto_commit.mjs"
 
     mkdir -p "$instruction_dir" || return 1
+    mkdir -p "$prompt_dir" || return 1
     mkdir -p "$hook_dir" || return 1
 
     if [[ ! -f "$instruction_file" ]]; then
@@ -326,6 +330,17 @@ EOF
     fi
 
     : > "$hook_message_file" || return 1
+
+    if [[ -f "$repository_root/.github/prompts/commit.prompt.md" ]]; then
+      cp "$repository_root/.github/prompts/commit.prompt.md" "$prompt_file" || return 1
+    else
+      if [[ ! -f "$base_prompt_source" ]]; then
+        echo "missing commit prompt template at $base_prompt_source" >&2
+        return 1
+      fi
+
+      cp "$base_prompt_source" "$prompt_file" || return 1
+    fi
 
     if [[ -f "$repository_root/.github/hooks/auto_commit.mjs" ]]; then
       cp "$repository_root/.github/hooks/auto_commit.mjs" "$hook_script_file" || return 1
